@@ -1,0 +1,642 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <title>NGS Data Processing &amp; File Formats — A 20-Minute Practical Lecture</title>
+  <meta name="description" content="A practical 20-minute lecture on NGS data processing, QC gates, and essential file formats (FASTQ, BAM/CRAM, VCF/gVCF, BED)." />
+  <style>
+    :root{
+      --bg: #0b1220;
+      --panel: rgba(255,255,255,.06);
+      --panel2: rgba(255,255,255,.08);
+      --text: rgba(255,255,255,.92);
+      --muted: rgba(255,255,255,.70);
+      --muted2: rgba(255,255,255,.55);
+      --border: rgba(255,255,255,.12);
+      --brand: #22c55e;
+      --brand2: #0ea5e9;
+      --shadow: 0 18px 60px rgba(0,0,0,.45);
+      --radius: 18px;
+      --radius2: 14px;
+      --max: 1080px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+    }
+    @media (prefers-color-scheme: light){
+      :root{
+        --bg:#f6f8fc;
+        --panel: rgba(10,15,25,.05);
+        --panel2: rgba(10,15,25,.07);
+        --text: rgba(10,15,25,.92);
+        --muted: rgba(10,15,25,.72);
+        --muted2: rgba(10,15,25,.55);
+        --border: rgba(10,15,25,.12);
+        --shadow: 0 18px 60px rgba(10,15,25,.15);
+      }
+    }
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth}
+    body{
+      margin:0;
+      background: radial-gradient(1200px 700px at 20% -10%, rgba(14,165,233,.20), transparent 60%),
+                  radial-gradient(900px 600px at 90% 0%, rgba(34,197,94,.18), transparent 60%),
+                  radial-gradient(1200px 900px at 60% 120%, rgba(245,158,11,.10), transparent 55%),
+                  var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.6;
+    }
+    .progress{position:fixed; inset:0 0 auto 0; height:3px; z-index:50;}
+    .progress>div{height:100%; width:0%; background:linear-gradient(90deg,var(--brand2),var(--brand)); box-shadow:0 0 18px rgba(34,197,94,.35);}
+    header{padding:28px 20px 8px;}
+    .nav{max-width:var(--max); margin:0 auto; display:flex; align-items:center; justify-content:space-between; gap:12px;}
+    .logo{display:flex; align-items:center; gap:10px; text-decoration:none; color:var(--text); font-weight:700; letter-spacing:.2px;}
+    .logo-badge{width:34px; height:34px; border-radius:12px; background:linear-gradient(135deg,var(--brand2),var(--brand)); display:grid; place-items:center; box-shadow:var(--shadow);}
+    .logo-badge svg{width:18px;height:18px;opacity:.95}
+    .nav-actions{display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
+    .pill{display:inline-flex; align-items:center; gap:8px; padding:8px 12px; border-radius:999px; border:1px solid var(--border); background:var(--panel); color:var(--muted); font-size:13px; text-decoration:none;}
+    .pill strong{color:var(--text); font-weight:600}
+    .btn{display:inline-flex; align-items:center; gap:8px; padding:10px 14px; border-radius:999px; border:1px solid var(--border); background:linear-gradient(135deg, rgba(14,165,233,.20), rgba(34,197,94,.16)); color:var(--text); font-weight:600; text-decoration:none;}
+    .btn:hover{filter:brightness(1.05)}
+    .btn svg{width:16px;height:16px}
+    main{padding:10px 20px 70px;}
+    .container{max-width:var(--max); margin:0 auto; display:grid; grid-template-columns:1.4fr .6fr; gap:18px;}
+    @media (max-width:980px){.container{grid-template-columns:1fr}}
+    .hero{border:1px solid var(--border); background:linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.04)); border-radius:var(--radius); box-shadow:var(--shadow); overflow:hidden;}
+    .hero-inner{padding:26px 26px 22px;}
+    .kicker{display:flex; flex-wrap:wrap; gap:10px; align-items:center; color:var(--muted); font-size:14px; margin-bottom:10px;}
+    .tag{display:inline-flex; align-items:center; gap:8px; padding:6px 10px; border-radius:999px; border:1px solid var(--border); background:var(--panel); color:var(--muted); font-size:12px;}
+    .tag .dot{width:8px;height:8px;border-radius:99px; background:linear-gradient(135deg,var(--brand2),var(--brand)); box-shadow:0 0 12px rgba(14,165,233,.35);}
+    h1{margin:8px 0 8px; line-height:1.15; font-size:clamp(28px,3.2vw,42px); letter-spacing:-.5px;}
+    .subtitle{margin:0; color:var(--muted); font-size:16px; max-width:70ch;}
+    .meta{margin-top:18px; display:flex; flex-wrap:wrap; gap:10px 14px; color:var(--muted2); font-size:13px;}
+    .meta span{display:inline-flex; align-items:center; gap:8px; padding:8px 10px; background:var(--panel); border:1px solid var(--border); border-radius:999px;}
+    .meta svg{width:16px;height:16px;opacity:.9}
+    article{margin-top:14px; padding:22px 26px 26px; border-top:1px solid var(--border); background:rgba(255,255,255,.02);}
+    article h2{margin:26px 0 10px; font-size:22px; letter-spacing:-.2px;}
+    article h3{margin:18px 0 6px; font-size:17px; letter-spacing:-.1px;}
+    article p{margin:10px 0}
+    article ul{margin:8px 0 12px; padding-left:18px}
+    article li{margin:6px 0; color:var(--muted)}
+    article li strong{color:var(--text)}
+    .callout{margin:14px 0; padding:14px; border-radius:var(--radius2); border:1px solid var(--border); background:linear-gradient(135deg, rgba(14,165,233,.10), rgba(34,197,94,.08)); color:var(--muted);}
+    .callout strong{color:var(--text)}
+    .grid{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:12px 0;}
+    @media (max-width:740px){.grid{grid-template-columns:1fr}}
+    .card{padding:14px; border-radius:var(--radius2); border:1px solid var(--border); background:var(--panel);}
+    .card h4{margin:0 0 6px; font-size:14px; letter-spacing:.2px; text-transform:uppercase;}
+    .card p{margin:0; color:var(--muted); font-size:14px;}
+    pre{margin:12px 0; padding:14px; border-radius:var(--radius2); border:1px solid var(--border); background:rgba(0,0,0,.22); overflow:auto;}
+    code,pre{font-family:var(--mono)}
+    code{padding:2px 6px; border-radius:8px; border:1px solid var(--border); background:var(--panel); font-size:.95em;}
+    pre code{border:0; background:transparent; padding:0; color:rgba(255,255,255,.88); font-size:13px;}
+    @media (prefers-color-scheme: light){pre{background:rgba(10,15,25,.06)} pre code{color:rgba(10,15,25,.88)}}
+    aside{position:sticky; top:18px; align-self:start; border:1px solid var(--border); border-radius:var(--radius); background:linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03)); box-shadow:var(--shadow); padding:18px; height:fit-content;}
+    @media (max-width:980px){aside{position:static}}
+    .aside-title{margin:0 0 10px; font-size:14px; letter-spacing:.2px; text-transform:uppercase; color:var(--muted);}
+    .toc{margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:8px;}
+    .toc a{display:block; padding:10px; border-radius:12px; border:1px solid transparent; text-decoration:none; color:var(--muted); background:rgba(255,255,255,.02);}
+    .toc a:hover{border-color:var(--border); background:var(--panel); color:var(--text);}
+    .small{margin-top:14px; color:var(--muted2); font-size:13px; line-height:1.5;}
+    .kbd{font-family:var(--mono); border:1px solid var(--border); border-bottom-color:rgba(0,0,0,.25); background:var(--panel); border-radius:8px; padding:2px 6px; font-size:12px;}
+    footer{padding:26px 20px 40px; color:var(--muted2); text-align:center;}
+    .foot{max-width:var(--max); margin:0 auto; border-top:1px solid var(--border); padding-top:18px; display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between; align-items:center;}
+    .foot a{color:var(--muted); text-decoration:none;}
+    .foot a:hover{color:var(--text);}
+  </style>
+</head>
+<body>
+  <div class="progress" aria-hidden="true"><div id="progressBar"></div></div>
+
+  <header id="top">
+    <div class="nav">
+      <a class="logo" href="#top">
+        <span class="logo-badge" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M12 2c3.5 2.7 7 5.5 7 10.8S15.5 21 12 22c-3.5-1-7-4.7-7-9.2S8.5 4.7 12 2Z" fill="white" opacity=".95"/>
+            <path d="M8 9h8v2H8zM8 13h8v2H8z" fill="#0ea5e9"/>
+          </svg>
+        </span>
+        NGS Notes
+      </a>
+
+      <div class="nav-actions">
+        <span class="pill"><strong>Category:</strong> Bioinformatics</span>
+        <span class="pill"><strong>Level:</strong> Practical / Applied</span>
+        <a class="btn" href="#download" title="Copy-ready content">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M12 3v10m0 0 4-4m-4 4-4-4M5 17v3h14v-3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Use as Script
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <section class="hero">
+        <div class="hero-inner">
+          <div class="kicker">
+            <span class="tag"><span class="dot"></span>WES / WGS / Panels</span>
+            <span class="tag"><span class="dot"></span>Files & QC Gates</span>
+            <span class="tag"><span class="dot"></span>20-Minute Lecture</span>
+          </div>
+          <h1>NGS Data Processing &amp; File Formats</h1>
+          <p class="subtitle">
+            A practical 20-minute lecture covering the end-to-end NGS pipeline, the core files you must master
+            (FASTQ, BAM/CRAM, VCF/gVCF, BED), and the QC checkpoints that protect your variant calls.
+          </p>
+
+          <div class="meta">
+            <span title="Reading time">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z" stroke="currentColor" stroke-width="2"/></svg>
+              ~7 min read (20 min talk)
+            </span>
+            <span title="Last updated">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M7 3v3m10-3v3M4 8h16M6 12h4m-4 4h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M5 6h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="2"/></svg>
+              Updated: 17 Dec 2025
+            </span>
+            <span title="Audience">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M16 11a4 4 0 1 0-8 0" stroke="currentColor" stroke-width="2"/><path d="M4 21a8 8 0 0 1 16 0" stroke="currentColor" stroke-width="2"/></svg>
+              MLS / Lab / Bioinformatics
+            </span>
+          </div>
+        </div>
+
+          <div class="callout" id="contact-top" style="margin-top:16px;">
+            <strong>Contact</strong><br/>
+            Mr. Nabras Al-Mahrami · Bioinformatics Lecturer · Oman College of Health Sciences<br/>
+            <a href="mailto:nabras.almahrami@ochs.edu.om" style="color:inherit; text-decoration:none; border-bottom:1px dashed var(--border);">
+              nabras.almahrami@ochs.edu.om
+            </a>
+          </div>
+
+        <article>
+          <div class="callout">
+            <strong>Core idea:</strong> NGS processing is a chain of transformations. Every downstream clinical or research interpretation
+            is only as reliable as the upstream files, metadata, and QC gates.
+          </div>
+
+          <h2 id="why">0–2 min: Why we care — “Data → Evidence”</h2>
+          <p>
+            NGS pipelines are not just “sequencing then variants.” They are controlled transformations where each step generates
+            files that must be <strong>traceable</strong>, <strong>indexable</strong>, and <strong>auditable</strong>.
+            In practice, you always manage two tracks:
+          </p>
+          <ul>
+            <li><strong>Data files:</strong> FASTQ → BAM/CRAM → VCF/gVCF</li>
+            <li><strong>Evidence files:</strong> QC reports, metrics, logs, software versions, checksums</li>
+          </ul>
+
+          <h2 id="flow">2–6 min: The canonical data flow</h2>
+          <p>For DNA workflows (WES/WGS/targeted), a common path is:</p>
+          <pre><code>FASTQ(.gz) → QC/trim → Align → BAM/CRAM (+ index) → Post-process → Variant calling → VCF/gVCF (+ index) → Annotation/report</code></pre>
+          <p class="callout"><strong>Tip:</strong> Treat “reference build + tool versions + parameters” as part of your data. Lock them.</p>
+
+          <h2 id="formats">6–11 min: File formats you must master</h2>
+
+          <h3 id="fastq">1) FASTQ (raw or trimmed)</h3>
+          <p><strong>What it is:</strong> read sequences + per-base quality scores (usually paired-end: R1/R2).</p>
+          <div class="grid">
+            <div class="card"><h4>FASTQ answers</h4><p>What bases were read and the sequencer’s confidence per base (Phred quality).</p></div>
+            <div class="card"><h4>Common issues</h4><p>Adapters, low-quality tails, GC bias, overrepresented sequences, inconsistent read lengths.</p></div>
+          </div>
+
+          <h3 id="reference">2) Reference bundle (FASTA is not enough)</h3>
+          <p>
+            A correct reference setup typically includes: <code>reference.fasta</code>, <code>.fai</code>, and often a <code>.dict</code>.
+            Mixing builds (e.g., GRCh37 vs GRCh38) is one of the fastest ways to produce unusable VCFs.
+          </p>
+
+          <h3 id="bam">3) SAM/BAM/CRAM (aligned reads)</h3>
+          <p>
+            <strong>SAM</strong> is text (huge), <strong>BAM</strong> is binary compressed, and <strong>CRAM</strong> is more compressed
+            but depends on the reference. Indices are mandatory for fast access: <code>.bai</code> (BAM) and <code>.crai</code> (CRAM).
+          </p>
+          <div class="callout">
+            <strong>Critical concept:</strong> <strong>Read Groups (RG)</strong> encode sample/library/lane/platform metadata.
+            Wrong or missing RG can corrupt merges, duplicate marking, and calling assumptions.
+          </div>
+
+          <h3 id="vcf">4) VCF / BCF / gVCF (variants)</h3>
+          <p>
+            <strong>VCF</strong> stores variants and sample genotypes. <strong>gVCF</strong> also contains non-variant blocks
+            and is used for joint genotyping. Most pipelines use bgzip-compressed VCF: <code>.vcf.gz</code> + <code>.tbi</code> (or <code>.csi</code>).
+          </p>
+          <div class="grid">
+            <div class="card"><h4>VCF core fields</h4><p><code>QUAL</code>, <code>FILTER</code>, <code>INFO</code>, and sample <code>FORMAT</code> (GT/DP/AD/GQ).</p></div>
+            <div class="card"><h4>What VCF answers</h4><p>Which variants exist, with genotype and quality metrics per sample.</p></div>
+          </div>
+
+          <h3 id="bed">5) BED / GTF/GFF (targets and features)</h3>
+          <p><strong>BED</strong> defines regions of interest for coverage and “callability” metrics (panels/exomes).</p>
+
+          
+          <h2 id="structures">File structure deep dive (FASTQ, BAM/SAM, VCF)</h2>
+          <p>
+            Understanding the <strong>internal structure</strong> of each file format helps you debug pipelines quickly
+            (sample swaps, corrupted files, missing headers, wrong reference/build, broken compression/indexing).
+            Below are the key structural elements you should recognize on sight.
+          </p>
+
+          <h3 id="fastq-structure">FASTQ structure</h3>
+          <p>
+            FASTQ is a <strong>text format</strong> where each read record is represented by <strong>4 lines</strong>:
+            (1) header, (2) sequence, (3) separator, (4) base-quality string.
+          </p>
+          <pre><code>@A00123:45:H7V3LDSX5:1:1101:1000:1000 1:N:0:ATCACG
+ACGTTGATCGATCGATCGATCGATCGATCGATCGA
++
+FFFFFEEEDDDCCBBAA@@@&gt;&gt;==;;::998877</code></pre>
+          <div class="grid">
+            <div class="card">
+              <h4>What to look for</h4>
+              <p>
+                Header starts with <code>@</code> · Sequence is A/C/G/T/N · Separator line is <code>+</code> ·
+                Quality string length must equal sequence length.
+              </p>
+            </div>
+            <div class="card">
+              <h4>Quality meaning</h4>
+              <p>
+                Quality characters encode Phred scores (ASCII). Higher = more confident base calls.
+                FastQC summarizes these per position and per read.
+              </p>
+            </div>
+          </div>
+
+          <h3 id="bam-structure">BAM/SAM structure</h3>
+          <p>
+            <strong>SAM</strong> is the human-readable text alignment format. <strong>BAM</strong> is the compressed binary form of SAM.
+            You can inspect a BAM by converting to SAM on-the-fly:
+          </p>
+          <pre><code>samtools view align/sample.sorted.bam | head</code></pre>
+
+          <p><strong>SAM has two parts:</strong></p>
+          <ul>
+            <li><strong>Header lines</strong> start with <code>@</code> (reference sequences, read groups, program versions).</li>
+            <li><strong>Alignment lines</strong> are tab-delimited fields (one line per aligned read).</li>
+          </ul>
+
+          <p><strong>Typical SAM header snippet:</strong></p>
+          <pre><code>@HD	VN:1.6	SO:coordinate
+@SQ	SN:chr1	LN:248956422
+@RG	ID:sample	SM:sample	LB:lib1	PL:ILLUMINA	PU:unit1
+@PG	ID:bwa	PN:bwa	VN:0.7.17</code></pre>
+
+          <p><strong>Typical SAM alignment line (11 required fields + optional tags):</strong></p>
+          <pre><code>QNAME  FLAG  RNAME  POS  MAPQ  CIGAR  RNEXT  PNEXT  TLEN  SEQ  QUAL  [TAG:TYPE:VALUE ...]</code></pre>
+
+          <div class="grid">
+            <div class="card">
+              <h4>Key fields to know</h4>
+              <p>
+                <strong>FLAG</strong> (bitwise: paired/duplicate/secondary) · <strong>MAPQ</strong> (mapping confidence) ·
+                <strong>CIGAR</strong> (alignment operations: M/I/D/S/H) · <strong>RG tag</strong> (sample/library metadata).
+              </p>
+            </div>
+            <div class="card">
+              <h4>Why indexes matter</h4>
+              <p>
+                BAM requires a <code>.bai</code> index (CRAM uses <code>.crai</code>) so tools can jump to a region
+                without reading the entire file.
+              </p>
+            </div>
+          </div>
+
+          <h3 id="vcf-structure">VCF / gVCF structure</h3>
+          <p>
+            VCF is a <strong>text format</strong> with a strict structure:
+            (1) meta-information lines starting with <code>##</code>,
+            (2) a single header line starting with <code>#CHROM</code> defining columns,
+            (3) variant records (tab-delimited).
+          </p>
+
+          <p><strong>VCF header example:</strong></p>
+          <pre><code>##fileformat=VCFv4.2
+##FILTER=&lt;ID=PASS,Description="All filters passed"&gt;
+##INFO=&lt;ID=DP,Number=1,Type=Integer,Description="Total Depth"&gt;
+##FORMAT=&lt;ID=GT,Number=1,Type=String,Description="Genotype"&gt;
+#CHROM  POS  ID  REF  ALT  QUAL  FILTER  INFO  FORMAT  sample1</code></pre>
+
+          <p><strong>Variant record example:</strong></p>
+          <pre><code>chr1  123456  .  G  A  99.2  PASS  DP=42;MQ=60  GT:DP:AD:GQ  0/1:42:20,22:99</code></pre>
+
+          <div class="grid">
+            <div class="card">
+              <h4>Core columns</h4>
+              <p>
+                <code>CHROM</code>/<code>POS</code>/<code>REF</code>/<code>ALT</code> define the allele change ·
+                <code>QUAL</code> and <code>FILTER</code> reflect confidence &amp; decision · <code>INFO</code> is site-level metrics.
+              </p>
+            </div>
+            <div class="card">
+              <h4>FORMAT &amp; samples</h4>
+              <p>
+                <code>FORMAT</code> defines per-sample fields (e.g., <code>GT</code>, <code>DP</code>, <code>AD</code>, <code>GQ</code>).
+                Each sample column follows the same order as FORMAT.
+              </p>
+            </div>
+          </div>
+
+          <p class="callout">
+            <strong>gVCF note:</strong> A gVCF includes non-variant blocks (reference confidence) so cohorts can be jointly genotyped.
+            It still uses the same VCF structural rules, but records may represent blocks rather than only variant positions.
+          </p>
+
+          <h2 id="steps">11–16 min: What each processing step improves</h2>
+          <ul>
+            <li><strong>FASTQ QC:</strong> detect low-quality runs, adapters, biases before alignment.</li>
+            <li><strong>Trimming:</strong> remove adapters/low-quality ends to reduce false indels near read ends.</li>
+            <li><strong>Alignment:</strong> map reads to reference; review mapping rate and insert-size metrics.</li>
+            <li><strong>Sort + Mark duplicates:</strong> required for indexing and reduces PCR amplification bias.</li>
+            <li><strong>BQSR (common in GATK):</strong> correct systematic sequencer errors to improve calling confidence.</li>
+            <li><strong>Filtering + annotation:</strong> produce clinically usable, interpretable variant lists.</li>
+          </ul>
+
+          <h2 id="qc">16–18 min: QC checkpoints (stop/go gates)</h2>
+          <div class="grid">
+            <div class="card"><h4>Gate 1: FASTQ</h4><p>Q-score profile acceptable; adapters controlled; consistent read length.</p></div>
+            <div class="card"><h4>Gate 2: Alignment</h4><p>High mapping rate; expected insert size; no major contamination signals.</p></div>
+            <div class="card"><h4>Gate 3: Coverage</h4><p>Mean depth meets assay spec; target % above threshold.</p></div>
+            <div class="card"><h4>Gate 4: Sanity checks</h4><p>Ti/Tv, het/hom ratio, sex consistency, sample fingerprinting.</p></div>
+          </div>
+
+          <h2 id="failures">18–20 min: Common failure modes</h2>
+          <ul>
+            <li><strong>Sample identity issues:</strong> swaps → mitigate with fingerprinting/sex/kinship checks.</li>
+            <li><strong>Reference mismatch:</strong> GRCh37 vs GRCh38 → mitigate with strict version locking.</li>
+            <li><strong>Missing RG:</strong> merge/calling errors → enforce RG at alignment stage.</li>
+            <li><strong>Index mistakes:</strong> non-bgzip VCF breaks tabix → standardize bgzip+tabix checks.</li>
+            <li><strong>Silent corruption:</strong> partial transfers → enforce md5 + size checks.</li>
+          </ul>
+
+          
+          <h2 id="cli">Command-line workflow (practical commands)</h2>
+          <p>
+            Below is a clean, commonly used DNA pipeline example (WES/WGS/panel). It shows the
+            <strong>inputs → commands → outputs</strong> for each file type. Adjust tool paths, threads, and reference build.
+          </p>
+
+          <div class="callout">
+            <strong>Assumptions:</strong> paired-end FASTQ; reference build is consistent across alignment + calling + annotation.
+            Always keep your <code>config</code> (reference, targets BED, versions, params) under version control.
+          </div>
+
+          <h3>0) Suggested folder layout</h3>
+          <pre><code>project/
+  raw_fastq/
+  qc/
+  trimmed/
+  align/
+  metrics/
+  variants/
+  logs/
+  ref/</code></pre>
+
+          <h3>1) FASTQ integrity &amp; QC</h3>
+          
+          <p class="callout">
+            <strong>Running FastQC (quick guide):</strong> FastQC generates a per-sample <code>.html</code> report and a companion
+            <code>.zip</code> file containing detailed statistics. For multiple samples, use <strong>MultiQC</strong> to merge all FastQC results into one dashboard.
+          </p>
+
+          <h4 style="margin:14px 0 6px; font-size:14px; text-transform:uppercase; letter-spacing:.2px; color:var(--muted);">Install (recommended: conda)</h4>
+          <pre><code># Create a clean environment (optional)
+conda create -n ngs_qc -c bioconda -c conda-forge fastqc multiqc -y
+conda activate ngs_qc</code></pre>
+
+          <h4 style="margin:14px 0 6px; font-size:14px; text-transform:uppercase; letter-spacing:.2px; color:var(--muted);">Run FastQC on one sample</h4>
+          <pre><code>mkdir -p qc/fastqc
+
+fastqc -t 8 \
+  -o qc/fastqc \
+  raw_fastq/sample_R1.fastq.gz raw_fastq/sample_R2.fastq.gz</code></pre>
+
+          <h4 style="margin:14px 0 6px; font-size:14px; text-transform:uppercase; letter-spacing:.2px; color:var(--muted);">Run FastQC on all FASTQs in a folder</h4>
+          <pre><code># Bash (Linux/macOS). For Windows, use WSL or Git Bash.
+mkdir -p qc/fastqc
+fastqc -t 8 -o qc/fastqc raw_fastq/*.fastq.gz</code></pre>
+
+          <h4 style="margin:14px 0 6px; font-size:14px; text-transform:uppercase; letter-spacing:.2px; color:var(--muted);">Aggregate results with MultiQC</h4>
+          <pre><code>multiqc qc/fastqc -o qc/multiqc</code></pre>
+
+          <div class="grid">
+            <div class="card">
+              <h4>Outputs you should expect</h4>
+              <p>
+                <strong>FastQC:</strong> <code>qc/fastqc/sample_R1_fastqc.html</code> and <code>qc/fastqc/sample_R1_fastqc.zip</code><br/>
+                <strong>MultiQC:</strong> <code>qc/multiqc/multiqc_report.html</code>
+              </p>
+            </div>
+            <div class="card">
+              <h4>FastQC modules to focus on</h4>
+              <p>
+                Per-base sequence quality · Adapter content · Per-sequence GC content · Overrepresented sequences · Sequence duplication levels
+              </p>
+            </div>
+          </div>
+<p><strong>Input:</strong> <code>sample_R1.fastq.gz</code>, <code>sample_R2.fastq.gz</code></p>
+          <p><strong>Output:</strong> FastQC HTML + MultiQC summary</p>
+          <pre><code># (optional) verify file integrity if you have checksums
+md5sum -c raw_fastq/md5sums.txt
+
+# per-sample QC
+fastqc -t 8 -o qc raw_fastq/sample_R1.fastq.gz raw_fastq/sample_R2.fastq.gz
+
+# aggregate QC across many samples
+multiqc -o qc qc</code></pre>
+
+          <h3>2) Trimming / filtering (FASTQ → FASTQ)</h3>
+          <p><strong>Tool example:</strong> <code>fastp</code> (single-step adapter trim + quality filter + report)</p>
+          <p><strong>Output:</strong> cleaned FASTQ + JSON/HTML report</p>
+          <pre><code>fastp -w 8 \
+  -i raw_fastq/sample_R1.fastq.gz -I raw_fastq/sample_R2.fastq.gz \
+  -o trimmed/sample_R1.trim.fastq.gz -O trimmed/sample_R2.trim.fastq.gz \
+  --detect_adapter_for_pe \
+  --html qc/sample.fastp.html --json qc/sample.fastp.json</code></pre>
+
+          <h3>3) Alignment (FASTQ → BAM)</h3>
+          <p><strong>Tool example:</strong> <code>bwa mem</code> + <code>samtools</code></p>
+          <p><strong>Output:</strong> sorted BAM + BAM index</p>
+          <pre><code># Required once per reference (if not already prepared):
+# bwa index ref/GRCh38.fa
+# samtools faidx ref/GRCh38.fa
+
+# Read group (RG) is critical for multi-lane/library correctness
+RG='@RG\tID:sample\tSM:sample\tLB:lib1\tPL:ILLUMINA\tPU:unit1'
+
+bwa mem -t 12 -R "$RG" ref/GRCh38.fa \
+  trimmed/sample_R1.trim.fastq.gz trimmed/sample_R2.trim.fastq.gz \
+  | samtools sort -@ 8 -o align/sample.sorted.bam -
+
+samtools index -@ 8 align/sample.sorted.bam</code></pre>
+
+          <h3>4) Mark duplicates (BAM → BAM)</h3>
+          <p><strong>Tools:</strong> <code>picard</code> (or <code>gatk MarkDuplicates</code>)</p>
+          <p><strong>Output:</strong> deduplicated BAM + metrics + index</p>
+          <pre><code>picard MarkDuplicates \
+  I=align/sample.sorted.bam \
+  O=align/sample.sorted.md.bam \
+  M=metrics/sample.dup_metrics.txt \
+  CREATE_INDEX=true \
+  VALIDATION_STRINGENCY=SILENT</code></pre>
+
+          <h3>5) Coverage / target QC (BAM + BED → reports)</h3>
+          <p><strong>Tools:</strong> <code>mosdepth</code> (fast), <code>bedtools</code> (flexible)</p>
+          <pre><code># WES/panel: provide targets BED (same build as reference)
+mosdepth -t 8 -b ref/targets.bed metrics/sample align/sample.sorted.md.bam
+
+# Example: compute coverage summary per target (bedtools)
+bedtools coverage -a ref/targets.bed -b align/sample.sorted.md.bam &gt; metrics/sample.target_coverage.txt</code></pre>
+
+          <h3>6) (Optional) BQSR (BAM → BAM) for GATK-style workflows</h3>
+          <p><strong>Requires:</strong> known sites VCFs appropriate for your build (example filenames shown)</p>
+          <pre><code># Build a recalibration table
+gatk BaseRecalibrator \
+  -R ref/GRCh38.fa \
+  -I align/sample.sorted.md.bam \
+  --known-sites ref/known_sites1.vcf.gz \
+  --known-sites ref/known_sites2.vcf.gz \
+  -O metrics/sample.recal.table
+
+# Apply BQSR
+gatk ApplyBQSR \
+  -R ref/GRCh38.fa \
+  -I align/sample.sorted.md.bam \
+  --bqsr-recal-file metrics/sample.recal.table \
+  -O align/sample.sorted.md.bqsr.bam</code></pre>
+
+          <h3>7A) Germline variant calling (BAM → gVCF → VCF)</h3>
+          <p><strong>Per-sample (gVCF):</strong></p>
+          <pre><code>gatk HaplotypeCaller \
+  -R ref/GRCh38.fa \
+  -I align/sample.sorted.md.bqsr.bam \
+  -O variants/sample.g.vcf.gz \
+  -ERC GVCF
+
+# index feature file (usually auto with .gz, but explicit is safe)
+gatk IndexFeatureFile -I variants/sample.g.vcf.gz</code></pre>
+
+          <p><strong>Joint genotyping (cohort):</strong></p>
+          <pre><code># Combine (small cohorts) or GenomicsDBImport (large cohorts) can be used.
+gatk CombineGVCFs \
+  -R ref/GRCh38.fa \
+  -V variants/sample1.g.vcf.gz \
+  -V variants/sample2.g.vcf.gz \
+  -O variants/cohort.g.vcf.gz
+
+gatk GenotypeGVCFs \
+  -R ref/GRCh38.fa \
+  -V variants/cohort.g.vcf.gz \
+  -O variants/cohort.raw.vcf.gz</code></pre>
+
+          <h3>7B) Somatic variant calling (Tumor/Normal) (BAM → VCF)</h3>
+          <p><strong>Example:</strong> <code>gatk Mutect2</code> (details depend on your assay and resources)</p>
+          <pre><code>gatk Mutect2 \
+  -R ref/GRCh38.fa \
+  -I align/tumor.sorted.md.bqsr.bam -tumor TUMOR \
+  -I align/normal.sorted.md.bqsr.bam -normal NORMAL \
+  -O variants/tumor_normal.unfiltered.vcf.gz
+
+gatk FilterMutectCalls \
+  -R ref/GRCh38.fa \
+  -V variants/tumor_normal.unfiltered.vcf.gz \
+  -O variants/tumor_normal.filtered.vcf.gz</code></pre>
+
+          <h3>8) Basic VCF operations (filter, normalize, index)</h3>
+          <pre><code># Normalize indels (left-align) and split multiallelics
+bcftools norm -f ref/GRCh38.fa -m -any variants/cohort.raw.vcf.gz \
+  -Oz -o variants/cohort.norm.vcf.gz
+
+# Index for fast queries
+tabix -p vcf variants/cohort.norm.vcf.gz
+
+# Example: filter by PASS and depth (edit thresholds to your policy)
+bcftools view -f PASS variants/cohort.norm.vcf.gz \
+  | bcftools filter -i 'FORMAT/DP&gt;=10' -Oz -o variants/cohort.PASS.DP10.vcf.gz
+tabix -p vcf variants/cohort.PASS.DP10.vcf.gz</code></pre>
+
+          <h3>9) Annotation (VCF → annotated VCF / tables)</h3>
+          <p>
+            Annotation is tool-dependent (e.g., VEP, snpEff). The key principle is to keep the same reference build,
+            transcript set, and cache version across runs.
+          </p>
+          <pre><code># Example: Ensembl VEP (offline cache) — update paths to your environment
+vep -i variants/cohort.PASS.DP10.vcf.gz \
+  -o variants/cohort.PASS.DP10.vep.vcf.gz \
+  --vcf --compress_output bgzip \
+  --cache --offline --assembly GRCh38 \
+  --fork 8
+
+tabix -p vcf variants/cohort.PASS.DP10.vep.vcf.gz</code></pre>
+
+          <div class="callout">
+            <strong>Repro tip:</strong> save your exact commands to <code>logs/</code> (or use a workflow manager like Nextflow/Snakemake),
+            and record tool versions: <code>bwa</code>, <code>samtools</code>, <code>gatk</code>, <code>bcftools</code>, <code>vep</code>.
+          </div>
+
+          <h2 id="quiz">Quick 1-minute quiz (optional)</h2>
+          <ol>
+            <li>What does <strong>FASTQ</strong> store that BAM/CRAM does not?</li>
+            <li>Why do we need <strong>index files</strong> like <code>.bai</code> or <code>.tbi</code>?</li>
+            <li>Difference between <strong>VCF</strong> and <strong>gVCF</strong>?</li>
+            <li>What happens if you annotate GRCh38 calls with GRCh37 coordinates?</li>
+          </ol>
+
+          <h2 id="download">Copy-ready opening line</h2>
+          <p class="callout">
+            <strong>“NGS processing is a chain of transformations. Every output file is both data and evidence. If we do not control
+            file integrity, reference build, metadata, and QC gates, then the final VCF can look correct while being wrong.”</strong>
+          </p>
+</article>
+      </section>
+
+      <aside aria-label="Sidebar">
+        <p class="aside-title">Table of contents</p>
+        <ul class="toc">
+          <li><a href="#why">Why “Data → Evidence”</a></li>
+          <li><a href="#flow">Canonical data flow</a></li>
+          <li><a href="#formats">Core file formats</a></li>
+          <li><a href="#fastq">FASTQ</a></li>
+          <li><a href="#reference">Reference bundle</a></li>
+          <li><a href="#bam">BAM/CRAM</a></li>
+          <li><a href="#vcf">VCF/gVCF</a></li>
+          <li><a href="#bed">BED/GTF/GFF</a></li>
+          <li><a href="#steps">Processing steps</a></li>
+          <li><a href="#qc">QC gates</a></li>
+          <li><a href="#failures">Failure modes</a></li>
+          <li><a href="#quiz">Quick quiz</a></li>
+                  </ul>
+
+        <div class="small">
+          <p><strong>Presenter tip:</strong> Use <span class="kbd">Ctrl</span> + <span class="kbd">F</span> to jump to “QC gates” during Q&amp;A.</p>
+          <p><strong>Customize:</strong> Replace “NGS Notes” with your lab/center name.</p>
+</div>
+      </aside>
+    </div>
+  </main>
+
+  <footer>
+    <div class="foot">
+      <span>© <span id="year"></span> NGS Notes — Blog Article</span>
+      <span><a href="#top" onclick="window.scrollTo({top:0,behavior:'smooth'});return false;">Back to top</a></span>
+    </div>
+  </footer>
+
+  <script>
+    document.getElementById('year').textContent = new Date().getFullYear();
+    const bar = document.getElementById('progressBar');
+    const onScroll = () => {
+      const doc = document.documentElement;
+      const scrollTop = doc.scrollTop || document.body.scrollTop;
+      const scrollHeight = doc.scrollHeight - doc.clientHeight;
+      const p = scrollHeight > 0 ? (scrollTop / scrollHeight) * 100 : 0;
+      bar.style.width = p.toFixed(2) + '%';
+    };
+    document.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+  </script>
+</body>
+</html>
